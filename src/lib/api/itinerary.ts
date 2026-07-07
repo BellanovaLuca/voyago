@@ -32,7 +32,8 @@ export async function fetchTripWithDays(
     .from('days')
     .select('*')
     .eq('trip_id', tripId)
-    .order('ordine', { ascending: true });
+    .order('ordine', { ascending: true })
+    .order('created_at', { ascending: true });
   if (daysErr) throw daysErr;
 
   const dayList = days ?? [];
@@ -44,7 +45,8 @@ export async function fetchTripWithDays(
       .from('stops')
       .select('*')
       .in('day_id', dayIds)
-      .order('ordine', { ascending: true });
+      .order('ordine', { ascending: true })
+      .order('created_at', { ascending: true });
     if (stopsErr) throw stopsErr;
     stops = stopData ?? [];
   }
@@ -128,26 +130,4 @@ export async function updateStop(supabase: DB, id: string, patch: StopUpdate): P
 export async function deleteStop(supabase: DB, id: string): Promise<void> {
   const { error } = await supabase.from('stops').delete().eq('id', id);
   if (error) throw error;
-}
-
-/** Posizione di una tappa dopo un riordino (drag & drop). */
-export interface StopPosition {
-  id: string;
-  day_id: string;
-  ordine: number;
-}
-
-/**
- * Persiste il nuovo ordine/giorno delle tappe modificate. Le singole update
- * sono indipendenti: vengono eseguite in parallelo.
- */
-export async function persistStopPositions(
-  supabase: DB,
-  positions: StopPosition[],
-): Promise<void> {
-  await Promise.all(
-    positions.map(({ id, day_id, ordine }) =>
-      supabase.from('stops').update({ day_id, ordine }).eq('id', id),
-    ),
-  );
 }

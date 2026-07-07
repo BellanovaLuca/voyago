@@ -30,7 +30,7 @@ function GoogleIcon() {
   );
 }
 
-export function GoogleButton({ next = '/dashboard' }: { next?: string }) {
+export function GoogleButton({ next = '/insights' }: { next?: string }) {
   const { toast } = useToast();
   const [loading, setLoading] = React.useState(false);
 

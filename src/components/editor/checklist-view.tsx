@@ -69,7 +69,24 @@ export function ChecklistView({ tripId }: { tripId: string }) {
     setLists((p) => [...p, optimistic]);
     try {
       const real = await createChecklist(supabase, tripId, 'Nuova checklist', lists.length);
-      setLists((p) => p.map((l) => (l.id === id ? real : l)));
+      // Mentre la create era in volo l'utente può aver rinominato o eliminato
+      // la lista ottimistica: il merge non deve buttare via quelle azioni.
+      setLists((p) => {
+        const current = p.find((l) => l.id === id);
+        if (!current) {
+          void deleteChecklist(supabase, real.id).catch(() => {});
+          return p;
+        }
+        if (current.nome !== optimistic.nome) {
+          void renameChecklist(supabase, real.id, current.nome.trim() || 'Senza nome').catch(
+            () => {},
+          );
+          return p.map((l) => (l.id === id ? { ...real, nome: current.nome } : l));
+        }
+        return p.map((l) => (l.id === id ? real : l));
+      });
+      // Eventuali voci agganciate all'id temporaneo seguono la lista reale.
+      setItems((p) => p.map((i) => (i.checklist_id === id ? { ...i, checklist_id: real.id } : i)));
     } catch {
       setLists((p) => p.filter((l) => l.id !== id));
       toast({
@@ -80,10 +97,40 @@ export function ChecklistView({ tripId }: { tripId: string }) {
     }
   }
 
+  // Rinomina con debounce (una richiesta a fine digitazione, non per tasto)
+  // e flush allo smontaggio per non perdere l'ultima modifica.
+  const renameTimers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const renameFlush = React.useRef(new Map<string, () => void>());
+  React.useEffect(() => {
+    const timers = renameTimers.current;
+    const flushes = renameFlush.current;
+    return () => {
+      timers.forEach((t) => clearTimeout(t));
+      flushes.forEach((run) => run());
+      flushes.clear();
+    };
+  }, []);
+
   function handleRename(list: Checklist, nome: string) {
     setLists((p) => p.map((l) => (l.id === list.id ? { ...l, nome } : l)));
     if (list.id.startsWith('temp-')) return;
-    void renameChecklist(supabase, list.id, nome.trim() || 'Senza nome').catch(() => {});
+    const prevTimer = renameTimers.current.get(list.id);
+    if (prevTimer) clearTimeout(prevTimer);
+    const run = () => {
+      renameFlush.current.delete(list.id);
+      void renameChecklist(supabase, list.id, nome.trim() || 'Senza nome').catch(() => {
+        toast({ variant: 'error', title: 'Rinomina non riuscita' });
+        qc.invalidateQueries({ queryKey: listsKey });
+      });
+    };
+    renameFlush.current.set(list.id, run);
+    renameTimers.current.set(
+      list.id,
+      setTimeout(() => {
+        renameTimers.current.delete(list.id);
+        run();
+      }, 500),
+    );
   }
 
   async function confirmDelete() {
@@ -92,6 +139,9 @@ export function ChecklistView({ tripId }: { tripId: string }) {
     setLists((p) => p.filter((l) => l.id !== target.id));
     setItems((p) => p.filter((i) => i.checklist_id !== target.id));
     setToDelete(null);
+    // Lista ancora temporanea: al resolve della create ci penserà il merge
+    // (non trovandola in cache, cancellerà la riga reale).
+    if (target.id.startsWith('temp-')) return;
     try {
       await deleteChecklist(supabase, target.id);
     } catch {
@@ -120,7 +170,22 @@ export function ChecklistView({ tripId }: { tripId: string }) {
     setItems((p) => [...p, optimistic]);
     try {
       const real = await addChecklistItem(supabase, tripId, list.id, text, ordine);
-      setItems((p) => p.map((i) => (i.id === id ? real : i)));
+      // Merge con ciò che è successo durante l'insert: toggle da mantenere e
+      // persistere, oppure voce già eliminata da cancellare anche sul DB.
+      setItems((p) => {
+        const current = p.find((i) => i.id === id);
+        if (!current) {
+          void deleteChecklistItem(supabase, real.id).catch(() => {});
+          return p;
+        }
+        if (current.completato !== optimistic.completato) {
+          void updateChecklistItem(supabase, real.id, { completato: current.completato }).catch(
+            () => {},
+          );
+          return p.map((i) => (i.id === id ? { ...real, completato: current.completato } : i));
+        }
+        return p.map((i) => (i.id === id ? real : i));
+      });
     } catch {
       setItems((p) => p.filter((i) => i.id !== id));
       toast({ variant: 'error', title: 'Aggiunta non riuscita' });

@@ -40,7 +40,9 @@ export function SaveStatusProvider({ children }: { children: React.ReactNode }) 
         ? 'saved'
         : 'idle';
 
-  return (
-    <SaveStatusContext.Provider value={{ track, state }}>{children}</SaveStatusContext.Provider>
-  );
+  // Value memoizzato: un oggetto nuovo a ogni render farebbe ri-renderizzare
+  // tutti i consumer del context anche quando lo stato non cambia.
+  const value = React.useMemo(() => ({ track, state }), [track, state]);
+
+  return <SaveStatusContext.Provider value={value}>{children}</SaveStatusContext.Provider>;
 }

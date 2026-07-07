@@ -45,3 +45,6 @@ skills-lock.json
 
 # local dev logs
 *.log
+
+# credenziali locali di test (mai committare)
+utenza-test.txt

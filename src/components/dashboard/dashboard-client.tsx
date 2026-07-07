@@ -65,6 +65,9 @@ export function DashboardClient({ initialTrips }: { initialTrips: TripCardModel[
     setCreating(true);
     try {
       const trip = await createTrip(supabase, input);
+      // Marca la lista come stale: tornando in dashboard entro lo staleTime
+      // il viaggio appena creato deve esserci (la cache ignora initialData).
+      void queryClient.invalidateQueries({ queryKey: TRIPS_KEY });
       setCreateOpen(false);
       toast({ variant: 'success', title: 'Viaggio creato', description: trip.nome });
       router.push(`/trips/${trip.id}`);

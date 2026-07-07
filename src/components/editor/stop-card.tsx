@@ -17,7 +17,7 @@ import { PlaceAutocomplete } from './place-autocomplete';
 import { AttachmentsSection } from './attachments-section';
 import { DurationInput } from './duration-input';
 import { TimeInput } from './time-input';
-import { GhostInput, toNumberOrNull, toTextOrNull } from './fields';
+import { GhostInput, toClampedNumberOrNull, toTextOrNull } from './fields';
 import { categoryMeta } from '@/lib/categories';
 import { currencySymbol } from '@/lib/currencies';
 import { formatTime } from '@/lib/format';
@@ -104,7 +104,9 @@ function StopCardBase({
                 min={0}
                 step="0.01"
                 value={stop.costo ?? ''}
-                onChange={(e) => onUpdate(stop.id, { costo: toNumberOrNull(e.target.value) })}
+                onChange={(e) =>
+                  onUpdate(stop.id, { costo: toClampedNumberOrNull(e.target.value, 0, 9_999_999_999.99) })
+                }
                 placeholder="0"
                 className="w-16 bg-transparent tabular focus:outline-none"
                 aria-label="Costo"
@@ -154,7 +156,7 @@ function StopCardBase({
                   type="number"
                   step="any"
                   value={stop.lat ?? ''}
-                  onChange={(e) => onUpdate(stop.id, { lat: toNumberOrNull(e.target.value) })}
+                  onChange={(e) => onUpdate(stop.id, { lat: toClampedNumberOrNull(e.target.value, -90, 90) })}
                   placeholder="lat"
                   className="w-24 rounded-md border border-transparent bg-transparent px-2 py-1 tabular hover:border-border focus:border-ring focus:bg-card focus:outline-none"
                   aria-label="Latitudine"
@@ -163,7 +165,7 @@ function StopCardBase({
                   type="number"
                   step="any"
                   value={stop.lng ?? ''}
-                  onChange={(e) => onUpdate(stop.id, { lng: toNumberOrNull(e.target.value) })}
+                  onChange={(e) => onUpdate(stop.id, { lng: toClampedNumberOrNull(e.target.value, -180, 180) })}
                   placeholder="lng"
                   className="w-24 rounded-md border border-transparent bg-transparent px-2 py-1 tabular hover:border-border focus:border-ring focus:bg-card focus:outline-none"
                   aria-label="Longitudine"
@@ -182,7 +184,9 @@ function StopCardBase({
                       min={0}
                       value={stop.distanza_dal_precedente_km ?? ''}
                       onChange={(e) =>
-                        onUpdate(stop.id, { distanza_dal_precedente_km: toNumberOrNull(e.target.value) })
+                        onUpdate(stop.id, {
+                          distanza_dal_precedente_km: toClampedNumberOrNull(e.target.value, 0, 99_999_999.99),
+                        })
                       }
                       placeholder="—"
                       className="w-20 rounded-md border border-transparent bg-transparent px-2 py-1 tabular hover:border-border focus:border-ring focus:bg-card focus:outline-none"
@@ -197,7 +201,9 @@ function StopCardBase({
                       min={0}
                       value={stop.durata_tragitto_min ?? ''}
                       onChange={(e) =>
-                        onUpdate(stop.id, { durata_tragitto_min: toNumberOrNull(e.target.value) })
+                        onUpdate(stop.id, {
+                          durata_tragitto_min: toClampedNumberOrNull(e.target.value, 0, 1_000_000),
+                        })
                       }
                       placeholder="—"
                       className="w-16 rounded-md border border-transparent bg-transparent px-2 py-1 tabular hover:border-border focus:border-ring focus:bg-card focus:outline-none"

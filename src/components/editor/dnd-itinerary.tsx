@@ -52,6 +52,9 @@ export function DndItinerary({
   const { trip, updateDayFields, addNewStop, mutateDays, commitReorder } = store;
   const [activeStop, setActiveStop] = React.useState<Stop | null>(null);
   const sourceContainer = React.useRef<string | null>(null);
+  // Arrangiamento all'inizio del drag: baseline per il commit (quali segmenti
+  // sono cambiati) e per il ripristino se il drag viene annullato con Esc.
+  const dragSnapshot = React.useRef<DayWithStops[] | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -71,6 +74,7 @@ export function DndItinerary({
   function handleDragStart(e: DragStartEvent) {
     const id = String(e.active.id);
     sourceContainer.current = findContainer(id);
+    dragSnapshot.current = trip.days;
     for (const day of trip.days) {
       const found = day.stops.find((s) => s.id === id);
       if (found) {
@@ -121,7 +125,9 @@ export function DndItinerary({
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;
     const src = sourceContainer.current;
+    const baseline = dragSnapshot.current ?? undefined;
     sourceContainer.current = null;
+    dragSnapshot.current = null;
     setActiveStop(null);
 
     const activeId = String(active.id);
@@ -133,7 +139,7 @@ export function DndItinerary({
       if (src) affected.add(src);
       const cur = findContainer(activeId);
       if (cur) affected.add(cur);
-      if (affected.size > 0) commitReorder([...affected]);
+      if (affected.size > 0) commitReorder([...affected], baseline);
       return;
     }
 
@@ -141,7 +147,7 @@ export function DndItinerary({
     const currentContainer = findContainer(activeId);
     const overContainer = findContainer(overId);
     if (!currentContainer) {
-      if (src) commitReorder([src]);
+      if (src) commitReorder([src], baseline);
       return;
     }
 
@@ -161,7 +167,31 @@ export function DndItinerary({
     const affected = new Set<string>();
     if (src) affected.add(src);
     affected.add(currentContainer);
-    commitReorder([...affected]);
+    commitReorder([...affected], baseline);
+  }
+
+  function handleDragCancel() {
+    const snapshot = dragSnapshot.current;
+    sourceContainer.current = null;
+    dragSnapshot.current = null;
+    setActiveStop(null);
+    if (!snapshot) return;
+    // Esc annulla il drag: onDragOver può aver già spostato la tappa tra i
+    // giorni in cache, quindi si ripristina l'arrangiamento pre-drag. Si
+    // riusano gli oggetti tappa correnti per non perdere modifiche asincrone
+    // arrivate nel frattempo (es. sostituzione temp -> reale).
+    mutateDays((days) => {
+      const liveById = new Map(days.flatMap((d) => d.stops.map((s) => [s.id, s] as const)));
+      return days.map((day) => {
+        const snapDay = snapshot.find((sd) => sd.id === day.id);
+        if (!snapDay) return day;
+        const stops = snapDay.stops
+          .map((snap) => liveById.get(snap.id))
+          .filter((s): s is Stop => Boolean(s))
+          .map((s) => (s.day_id === day.id ? s : { ...s, day_id: day.id }));
+        return { ...day, stops };
+      });
+    });
   }
 
   return (
@@ -172,10 +202,7 @@ export function DndItinerary({
       onDragStart={handleDragStart}
       onDragOver={handleDragOver}
       onDragEnd={handleDragEnd}
-      onDragCancel={() => {
-        sourceContainer.current = null;
-        setActiveStop(null);
-      }}
+      onDragCancel={handleDragCancel}
     >
       <div className="space-y-9">
         {trip.days.map((day, dayIndex) => (

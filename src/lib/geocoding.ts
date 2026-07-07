@@ -24,9 +24,19 @@ interface NominatimItem {
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const MIN_INTERVAL_MS = 1100; // Usage Policy OSM: max ~1 richiesta/secondo
 const MIN_QUERY_LEN = 3;
+const CACHE_MAX_ENTRIES = 200;
 
-// Cache in-memory dei risultati per query normalizzata.
+// Cache in-memory dei risultati per query normalizzata, con tetto: una
+// sessione lunga di ricerche non deve crescere senza limite.
 const cache = new Map<string, GeoResult[]>();
+
+function cacheSet(key: string, results: GeoResult[]): void {
+  if (cache.size >= CACHE_MAX_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, results);
+}
 
 // Catena di promise per serializzare le richieste e rispettare il rate-limit.
 let queue: Promise<unknown> = Promise.resolve();
@@ -89,7 +99,7 @@ export async function searchPlaces(
     const results = data
       .map(toGeoResult)
       .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng));
-    cache.set(key, results);
+    cacheSet(key, results);
     return results;
   });
 

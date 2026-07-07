@@ -14,8 +14,8 @@ export const config = {
     /*
      * Tutte le route tranne:
      * - _next/static, _next/image
-     * - favicon e file statici comuni (immagini, font)
+     * - favicon e file statici comuni (immagini, font, dati JSON di /public)
      */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|woff2?|json)$).*)',
   ],
 };

@@ -51,8 +51,11 @@ npm install
    - `0002_rls.sql` — Row Level Security (ogni utente vede solo i propri dati)
    - `0003_storage.sql` — bucket `trip-covers` (pubblico) e `attachments` (privato)
    - `0004_functions.sql` — RPC `duplicate_trip`
+   - `0005_currency_and_checklists.sql` — valuta per viaggio e checklist multiple
+   - `0006_duplicate_trip_v2.sql` — `duplicate_trip` allineata a valuta/checklist + backfill
 
-   In alternativa, con la [Supabase CLI](https://supabase.com/docs/guides/cli):
+   In alternativa esegui in un colpo solo `supabase/setup.sql` (concatenazione
+   di tutte le migration), oppure usa la [Supabase CLI](https://supabase.com/docs/guides/cli):
    ```bash
    supabase link --project-ref <PROJECT_REF>
    supabase db push
@@ -125,13 +128,13 @@ src/
     api/               # accesso ai dati (trips, …)
     categories.ts format.ts utils.ts env.ts query-client.ts
   types/database.types.ts
+  middleware.ts        # refresh sessione + protezione route (deve stare in src/)
 supabase/migrations/   # SQL: schema, RLS, storage, funzioni
-middleware.ts          # refresh sessione + protezione route
 ```
 
 ## Modello dati
 
-`profiles` · `trips` · `days` · `stops` · `attachments` · `checklist_items`.
+`profiles` · `trips` · `days` · `stops` · `attachments` · `checklists` · `checklist_items`.
 Ogni tabella ha `user_id` (default `auth.uid()`) e policy RLS che consentono
 l'accesso **solo ai propri dati**; su insert/update si verifica anche la
 proprietà del record padre per impedire riferimenti cross-tenant.

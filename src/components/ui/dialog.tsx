@@ -33,7 +33,9 @@ export function Dialog({
   React.useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onOpenChange(false);
+      // `defaultPrevented`: un popover interno (date picker, dropdown) ha già
+      // consumato questo Escape in fase capture — chiudere solo quello.
+      if (e.key === 'Escape' && !e.defaultPrevented) onOpenChange(false);
     };
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;

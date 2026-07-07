@@ -28,6 +28,17 @@ export function toNumberOrNull(value: string): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/**
+ * Come `toNumberOrNull`, ma vincola il risultato a [min, max]: gli attributi
+ * min/max degli input non impediscono di digitare valori fuori range, che il
+ * DB rifiuterebbe (CHECK) lasciando la cache incoerente.
+ */
+export function toClampedNumberOrNull(value: string, min: number, max: number): number | null {
+  const n = toNumberOrNull(value);
+  if (n == null) return null;
+  return Math.min(max, Math.max(min, n));
+}
+
 /** Valore string-only -> string | null (vuoto = null). */
 export function toTextOrNull(value: string): string | null {
   return value.trim() === '' ? null : value;

@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   MoreVertical,
   MapPin,
@@ -53,11 +54,14 @@ export function TripCard({
       >
         <div className="relative h-36 w-full overflow-hidden">
           {trip.immagine_copertina ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            // next/image: le copertine possono pesare fino a 5 MB, in griglia
+            // vanno servite ottimizzate e dimensionate per la card.
+            <Image
               src={trip.immagine_copertina}
               alt=""
-              className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             />
           ) : (
             <div

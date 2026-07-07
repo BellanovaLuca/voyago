@@ -77,8 +77,12 @@ async function seedDaysFromRange(
     ordine += 1;
   }
   if (rows.length > 0) {
-    // Se fallisce non è critico: l'utente può aggiungere i giorni manualmente.
-    await supabase.from('days').insert(rows);
+    // Se fallisce non è critico (l'utente può aggiungere i giorni a mano),
+    // ma il degrado va reso visibile, non silenziato.
+    const { error } = await supabase.from('days').insert(rows);
+    if (error) {
+      console.warn('Creazione automatica dei giorni non riuscita:', error.message);
+    }
   }
 }
 

@@ -71,9 +71,13 @@ function EditorInner({
 
   // Ricerca dal campo "Indirizzo": riempie indirizzo + coordinate; il nome del
   // luogo lo imposta solo se è ancora vuoto (per non sovrascrivere quello scelto).
+  // Legge il trip da un ref: con `trip` nelle dipendenze questa callback
+  // cambierebbe a ogni keystroke, vanificando la React.memo di tutte le card.
+  const tripRef = React.useRef(trip);
+  tripRef.current = trip;
   const handleSelectAddress = React.useCallback(
     (stopId: string, place: GeoResult) => {
-      const stop = trip.days.flatMap((d) => d.stops).find((s) => s.id === stopId);
+      const stop = tripRef.current.days.flatMap((d) => d.stops).find((s) => s.id === stopId);
       const patch: StopUpdate = {
         indirizzo: place.displayName,
         lat: place.lat,
@@ -83,7 +87,7 @@ function EditorInner({
       updateStopFields(stopId, patch);
       recomputeRoutingForStop(stopId);
     },
-    [trip, updateStopFields, recomputeRoutingForStop],
+    [updateStopFields, recomputeRoutingForStop],
   );
 
   const handleDeleteStop = React.useCallback(

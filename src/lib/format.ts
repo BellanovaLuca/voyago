@@ -3,16 +3,27 @@
  * Centralizzati per coerenza in tutta l'app: budget, distanze, durate, date.
  */
 
-const EUR = new Intl.NumberFormat('it-IT', {
-  style: 'currency',
-  currency: 'EUR',
-  maximumFractionDigits: 2,
-});
+// Un formatter per valuta, riusato: crearne uno a ogni chiamata è costoso
+// nelle liste (budget bar, card, PDF). In cache solo le valute valide.
+const currencyFormatters = new Map<string, Intl.NumberFormat>();
 
 export function formatCurrency(value: number | null | undefined, currency = 'EUR'): string {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  if (currency === 'EUR') return EUR.format(n);
-  return new Intl.NumberFormat('it-IT', { style: 'currency', currency }).format(n);
+  let formatter = currencyFormatters.get(currency);
+  if (!formatter) {
+    try {
+      formatter = new Intl.NumberFormat('it-IT', {
+        style: 'currency',
+        currency,
+        maximumFractionDigits: 2,
+      });
+    } catch {
+      // Codice valuta malformato su una riga: non deve far crashare la pagina.
+      return `${n.toLocaleString('it-IT', { maximumFractionDigits: 2 })} ${currency}`;
+    }
+    currencyFormatters.set(currency, formatter);
+  }
+  return formatter.format(n);
 }
 
 /** Distanza in km -> "850 m" oppure "12,4 km". */

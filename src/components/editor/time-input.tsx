@@ -100,7 +100,15 @@ function Column({
 }) {
   const selRef = React.useRef<HTMLButtonElement>(null);
   React.useEffect(() => {
-    selRef.current?.scrollIntoView({ block: 'center' });
+    // Scrolla solo la colonna interna: scrollIntoView scrollerebbe anche gli
+    // antenati (pagina inclusa), facendo saltare la vista all'apertura.
+    const el = selRef.current;
+    const column = el?.parentElement;
+    if (!el || !column) return;
+    column.scrollTop +=
+      el.getBoundingClientRect().top -
+      column.getBoundingClientRect().top -
+      (column.clientHeight - el.clientHeight) / 2;
   }, []);
 
   return (

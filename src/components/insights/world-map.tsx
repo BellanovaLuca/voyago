@@ -12,7 +12,9 @@ import {
   type VisitedCountry,
 } from '@/lib/geo-countries';
 
-const GEOJSON_URL = 'https://cdn.jsdelivr.net/gh/johan/world.geo.json@master/countries.geo.json';
+// Servito da /public: niente dipendenza runtime da CDN di terzi (disponibilità
+// e supply-chain — il contenuto remoto finirebbe in un sink innerHTML di Leaflet).
+const GEOJSON_URL = '/data/countries.geo.json';
 
 export default function WorldMap({
   points,
@@ -74,7 +76,12 @@ export default function WorldMap({
 
   const onEach = (feature: Feature, layer: Layer): void => {
     const name = (feature.properties as { name?: string } | null)?.name;
-    if (name) layer.bindTooltip(name, { sticky: true });
+    if (!name) return;
+    // Leaflet renderizza i tooltip stringa via innerHTML: passiamo un nodo di
+    // testo così il nome non viene mai interpretato come HTML.
+    const el = document.createElement('span');
+    el.textContent = name;
+    layer.bindTooltip(el, { sticky: true });
   };
 
   return (

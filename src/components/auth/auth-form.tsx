@@ -13,12 +13,15 @@ import { GoogleButton } from '@/components/auth/google-button';
 
 const INITIAL: AuthState = {};
 
-export function AuthForm({ mode, next = '/dashboard' }: { mode: 'login' | 'register'; next?: string }) {
+export function AuthForm({ mode, next = '/insights' }: { mode: 'login' | 'register'; next?: string }) {
   const action = mode === 'login' ? signIn : signUp;
   const [state, formAction, pending] = useActionState(action, INITIAL);
   const [showPassword, setShowPassword] = React.useState(false);
 
   const isRegister = mode === 'register';
+  // Il link Accedi/Registrati conserva la destinazione del deep-link.
+  const withNext = (path: string) =>
+    next && next !== '/insights' ? `${path}?next=${encodeURIComponent(next)}` : path;
 
   return (
     <div className="flex flex-col gap-5">
@@ -41,6 +44,7 @@ export function AuthForm({ mode, next = '/dashboard' }: { mode: 'login' | 'regis
                 autoComplete="email"
                 inputMode="email"
                 placeholder="tu@esempio.com"
+                defaultValue={state.email ?? ''}
                 required
                 autoFocus
               />
@@ -111,14 +115,14 @@ export function AuthForm({ mode, next = '/dashboard' }: { mode: 'login' | 'regis
         {isRegister ? (
           <>
             Hai già un account?{' '}
-            <Link href="/login" className="font-semibold text-primary hover:underline">
+            <Link href={withNext('/login')} className="font-semibold text-primary hover:underline">
               Accedi
             </Link>
           </>
         ) : (
           <>
             Non hai un account?{' '}
-            <Link href="/register" className="font-semibold text-primary hover:underline">
+            <Link href={withNext('/register')} className="font-semibold text-primary hover:underline">
               Registrati
             </Link>
           </>

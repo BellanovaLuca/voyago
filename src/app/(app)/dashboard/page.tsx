@@ -7,6 +7,8 @@ export const metadata: Metadata = { title: 'I tuoi viaggi' };
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const trips = await fetchTripCards(supabase).catch(() => []);
+  // Niente catch->[]: un errore DB deve emergere nell'error boundary, non
+  // travestirsi da "Nessun viaggio ancora".
+  const trips = await fetchTripCards(supabase);
   return <DashboardClient initialTrips={trips} />;
 }

@@ -42,8 +42,15 @@ function numberedIcon(color: string, n: number): L.DivIcon {
 
 function FitBounds({ positions }: { positions: [number, number][] }) {
   const map = useMap();
+  const lastSignature = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (positions.length === 0) return;
+    // Rifitta solo se le coordinate sono cambiate davvero: un re-render del
+    // parent (autosave, ricalcolo routing) non deve resettare pan/zoom
+    // dell'utente.
+    const signature = positions.map((p) => p.join(',')).join(';');
+    if (signature === lastSignature.current) return;
+    lastSignature.current = signature;
     if (positions.length === 1) {
       map.setView(positions[0]!, 13);
       return;
@@ -61,7 +68,7 @@ export default function LeafletMap({
   selectedDayId?: string | null;
 }) {
   const points = React.useMemo(() => buildPoints(trip, selectedDayId), [trip, selectedDayId]);
-  const positions = points.map((p) => p.position);
+  const positions = React.useMemo(() => points.map((p) => p.position), [points]);
   const center: [number, number] = positions[0] ?? [41.9028, 12.4964];
 
   return (
@@ -74,9 +81,10 @@ export default function LeafletMap({
         scrollWheelZoom
         style={{ height: '100%', width: '100%' }}
       >
+        {/* Endpoint canonico: i sottodomini {s} sono deprecati dalla policy OSM. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
         {positions.length > 1 && (

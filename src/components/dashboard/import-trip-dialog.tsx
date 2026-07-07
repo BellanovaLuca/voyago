@@ -153,7 +153,13 @@ export function ImportTripDialog({
             type="file"
             accept=".xlsx,.xls,.csv"
             className="hidden"
-            onChange={(e) => handleFile(e.target.files?.[0])}
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              // Azzera il value: riselezionare lo stesso file (es. corretto in
+              // Excel dopo un errore) deve riscatenare onChange.
+              e.target.value = '';
+              handleFile(file);
+            }}
           />
           <button
             type="button"

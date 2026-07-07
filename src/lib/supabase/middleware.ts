@@ -51,7 +51,7 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     return NextResponse.redirect(loginUrl);
   }
 
-  // Utente autenticato sulle pagine di auth -> dashboard
+  // Utente autenticato su landing/pagine di auth -> home autenticata (/insights)
   if (
     user &&
     (pathname === '/login' || pathname === '/register' || pathname === '/')
