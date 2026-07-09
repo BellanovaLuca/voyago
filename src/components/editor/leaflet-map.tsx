@@ -7,6 +7,7 @@ import L from 'leaflet';
 import type { TripWithDays, Stop } from '@/types/database.types';
 import { categoryMeta } from '@/lib/categories';
 import { formatTime, formatCurrency } from '@/lib/format';
+import { getMapTileUrl } from '@/lib/env';
 
 interface MappedStop {
   stop: Stop;
@@ -84,7 +85,7 @@ export default function LeafletMap({
         {/* Endpoint canonico: i sottodomini {s} sono deprecati dalla policy OSM. */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+          url={getMapTileUrl()}
         />
 
         {positions.length > 1 && (

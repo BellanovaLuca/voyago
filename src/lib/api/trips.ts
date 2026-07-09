@@ -1,6 +1,9 @@
 import type { Database, Trip, TripUpdate } from '@/types/database.types';
 import type { TypedSupabaseClient } from '@/lib/supabase/types';
 import { parseDateOnly, toISODate } from '@/lib/format';
+import { logger } from '@/lib/logger';
+import { validateCoverImage } from '@/lib/upload';
+import { publicUrlToPath, removePaths } from '@/lib/api/storage';
 
 export type DB = TypedSupabaseClient;
 
@@ -81,7 +84,7 @@ async function seedDaysFromRange(
     // ma il degrado va reso visibile, non silenziato.
     const { error } = await supabase.from('days').insert(rows);
     if (error) {
-      console.warn('Creazione automatica dei giorni non riuscita:', error.message);
+      logger.warn('Creazione automatica dei giorni non riuscita', { error: error.message });
     }
   }
 }
@@ -109,15 +112,38 @@ export async function duplicateTrip(supabase: DB, id: string): Promise<string> {
 }
 
 export async function deleteTrip(supabase: DB, id: string): Promise<void> {
+  // Raccogli i path dei file PRIMA della delete: il cascade elimina anche le
+  // righe `attachments`, rendendone irrecuperabili i path subito dopo.
+  const { data: info } = await supabase
+    .from('trips')
+    .select('user_id, immagine_copertina')
+    .eq('id', id)
+    .maybeSingle();
+
+  let attachmentPaths: string[] = [];
+  if (info?.user_id) {
+    const { data: atts } = await supabase
+      .from('attachments')
+      .select('file_path')
+      .like('file_path', `${info.user_id}/${id}/%`);
+    attachmentPaths = (atts ?? [])
+      .map((a) => a.file_path)
+      .filter((p): p is string => Boolean(p));
+  }
+
   const { error } = await supabase.from('trips').delete().eq('id', id);
   if (error) throw error;
+
+  // Best-effort: rimuove copertina (bucket pubblico) e allegati (privato) orfani.
+  await removePaths(supabase, 'trip-covers', [
+    publicUrlToPath(info?.immagine_copertina, 'trip-covers'),
+  ]);
+  await removePaths(supabase, 'attachments', attachmentPaths);
 }
 
 // --- Copertina --------------------------------------------------------------
 
 const COVER_BUCKET = 'trip-covers';
-const MAX_COVER_BYTES = 5 * 1024 * 1024;
-const COVER_MIME = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/avif']);
 
 function coverId(): string {
   if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
@@ -129,12 +155,7 @@ export async function uploadTripCover(
   supabase: DB,
   { file, userId, tripId }: { file: File; userId: string; tripId: string },
 ): Promise<string> {
-  if (!COVER_MIME.has(file.type)) {
-    throw new Error('Formato non supportato: usa PNG, JPG, WebP o AVIF.');
-  }
-  if (file.size > MAX_COVER_BYTES) {
-    throw new Error("L'immagine supera i 5 MB.");
-  }
+  await validateCoverImage(file);
 
   const ext = (file.name.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
   const path = `${userId}/${tripId}/cover-${coverId()}.${ext}`;

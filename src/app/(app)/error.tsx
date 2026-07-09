@@ -3,6 +3,7 @@
 import * as React from 'react';
 import { RefreshCcw, TriangleAlert } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { logger, errorContext } from '@/lib/logger';
 
 /**
  * Error boundary dell'area autenticata: un errore di caricamento (rete, DB,
@@ -17,7 +18,7 @@ export default function AppError({
   reset: () => void;
 }) {
   React.useEffect(() => {
-    console.error('Errore area app:', error);
+    logger.error('Errore area app', { ...errorContext(error), digest: error.digest });
   }, [error]);
 
   return (

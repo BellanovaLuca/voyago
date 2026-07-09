@@ -1,11 +1,13 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
-import { Dropdown, DropdownSeparator } from '@/components/ui/dropdown';
+import { useRouter } from 'next/navigation';
+import { LogOut, UserCog } from 'lucide-react';
+import { Dropdown, DropdownItem, DropdownSeparator } from '@/components/ui/dropdown';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { signOut } from '@/lib/auth/actions';
 
 export function UserMenu({ email }: { email: string }) {
+  const router = useRouter();
   const initial = (email.trim()[0] ?? '?').toUpperCase();
 
   return (
@@ -24,6 +26,10 @@ export function UserMenu({ email }: { email: string }) {
       <p className="truncate px-2.5 py-2 text-xs text-muted-foreground" title={email}>
         {email}
       </p>
+      <DropdownSeparator />
+      <DropdownItem icon={<UserCog />} onSelect={() => router.push('/account')}>
+        Account
+      </DropdownItem>
       <DropdownSeparator />
       <div className="flex items-center justify-between gap-2 px-1.5 py-1">
         <ThemeToggle className="size-8" />

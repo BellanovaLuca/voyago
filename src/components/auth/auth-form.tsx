@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import Link from 'next/link';
 import { Eye, EyeOff, AlertCircle, MailCheck } from 'lucide-react';
 import { signIn, signUp, type AuthState } from '@/lib/auth/actions';
+import { MIN_PASSWORD_LENGTH } from '@/lib/validation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -68,8 +69,10 @@ export function AuthForm({ mode, next = '/insights' }: { mode: 'login' | 'regist
                   name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete={isRegister ? 'new-password' : 'current-password'}
-                  placeholder={isRegister ? 'Almeno 8 caratteri' : '••••••••'}
-                  minLength={8}
+                  placeholder={
+                    isRegister ? `Almeno ${MIN_PASSWORD_LENGTH} caratteri` : '••••••••'
+                  }
+                  minLength={isRegister ? MIN_PASSWORD_LENGTH : undefined}
                   required
                   className="pr-10"
                 />
@@ -83,6 +86,11 @@ export function AuthForm({ mode, next = '/insights' }: { mode: 'login' | 'regist
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </div>
+              {isRegister && (
+                <p className="text-xs text-muted-foreground">
+                  Almeno {MIN_PASSWORD_LENGTH} caratteri, con una lettera e un numero.
+                </p>
+              )}
             </div>
 
             {state.error && (

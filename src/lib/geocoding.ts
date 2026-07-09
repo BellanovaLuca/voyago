@@ -1,4 +1,4 @@
-import { getNominatimEmail } from '@/lib/env';
+import { getGeocodingUrl, getNominatimEmail } from '@/lib/env';
 import { sleep } from '@/lib/utils';
 import { fetchWithTimeout } from '@/lib/http';
 
@@ -21,7 +21,6 @@ interface NominatimItem {
   addresstype?: string;
 }
 
-const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
 const MIN_INTERVAL_MS = 1100; // Usage Policy OSM: max ~1 richiesta/secondo
 const MIN_QUERY_LEN = 3;
 const CACHE_MAX_ENTRIES = 200;
@@ -80,7 +79,7 @@ export async function searchPlaces(
     if (wait > 0) await sleep(wait);
     lastRequestAt = Date.now();
 
-    const url = new URL(NOMINATIM_URL);
+    const url = new URL(getGeocodingUrl());
     url.searchParams.set('q', q);
     url.searchParams.set('format', 'jsonv2');
     url.searchParams.set('addressdetails', '0');

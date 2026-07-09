@@ -84,8 +84,12 @@ export function ImportTripDialog({
       setDayColumn(guess.dayColumn);
       setNome(file.name.replace(/\.[^.]+$/, ''));
       setStep('map');
-    } catch {
-      setError('Impossibile leggere il file. Dev’essere un .xlsx, .xls o .csv valido.');
+    } catch (e) {
+      setError(
+        e instanceof Error && e.message
+          ? e.message
+          : 'Impossibile leggere il file. Dev’essere un .xlsx, .xls o .csv valido.',
+      );
     } finally {
       setParsing(false);
     }

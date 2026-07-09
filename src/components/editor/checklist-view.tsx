@@ -22,6 +22,7 @@ import { Dropdown, DropdownItem } from '@/components/ui/dropdown';
 import { GhostInput } from './fields';
 import { useToast } from '@/components/ui/toast';
 import { cn } from '@/lib/utils';
+import { logger, errorContext } from '@/lib/logger';
 
 function tempId(): string {
   return `temp-${Date.now()}-${Math.round(Math.random() * 1e6)}`;
@@ -74,12 +75,14 @@ export function ChecklistView({ tripId }: { tripId: string }) {
       setLists((p) => {
         const current = p.find((l) => l.id === id);
         if (!current) {
-          void deleteChecklist(supabase, real.id).catch(() => {});
+          void deleteChecklist(supabase, real.id).catch((e) =>
+            logger.warn('Cleanup checklist orfana non riuscito', errorContext(e)),
+          );
           return p;
         }
         if (current.nome !== optimistic.nome) {
-          void renameChecklist(supabase, real.id, current.nome.trim() || 'Senza nome').catch(
-            () => {},
+          void renameChecklist(supabase, real.id, current.nome.trim() || 'Senza nome').catch((e) =>
+            logger.warn('Rinomina checklist in riconciliazione non riuscita', errorContext(e)),
           );
           return p.map((l) => (l.id === id ? { ...real, nome: current.nome } : l));
         }
@@ -175,12 +178,14 @@ export function ChecklistView({ tripId }: { tripId: string }) {
       setItems((p) => {
         const current = p.find((i) => i.id === id);
         if (!current) {
-          void deleteChecklistItem(supabase, real.id).catch(() => {});
+          void deleteChecklistItem(supabase, real.id).catch((e) =>
+            logger.warn('Cleanup voce checklist orfana non riuscito', errorContext(e)),
+          );
           return p;
         }
         if (current.completato !== optimistic.completato) {
-          void updateChecklistItem(supabase, real.id, { completato: current.completato }).catch(
-            () => {},
+          void updateChecklistItem(supabase, real.id, { completato: current.completato }).catch((e) =>
+            logger.warn('Sync stato voce in riconciliazione non riuscito', errorContext(e)),
           );
           return p.map((i) => (i.id === id ? { ...real, completato: current.completato } : i));
         }

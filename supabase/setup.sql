@@ -650,3 +650,128 @@ begin
       where trip_id = v_orphan.trip_id and checklist_id is null;
   end loop;
 end $$;
+
+-- ===========================================================================
+-- Voyago — 0007_hardening.sql
+-- Correzioni di sicurezza e robustezza emerse dalla gap-analysis:
+--   1. RLS checklist_items: verifica anche la proprietà di `checklist_id`.
+--   2. default-deny sull'EXECUTE delle funzioni (revoke da public).
+--   3. search_path fissato su set_updated_at.
+--   4. vincoli di lunghezza sui campi testo liberi.
+--   5. allowed_mime_types sul bucket `attachments`.
+--   6. RPC delete_user(): cancellazione self-service dell'account (GDPR).
+-- ===========================================================================
+
+-- --- 1. RLS checklist_items: proprietà di checklist_id ----------------------
+drop policy if exists checklist_insert_own on public.checklist_items;
+drop policy if exists checklist_update_own on public.checklist_items;
+
+create policy checklist_insert_own on public.checklist_items
+  for insert with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid())
+    and (
+      checklist_id is null
+      or exists (
+        select 1 from public.checklists c
+        where c.id = checklist_id and c.user_id = auth.uid() and c.trip_id = trip_id
+      )
+    )
+  );
+
+create policy checklist_update_own on public.checklist_items
+  for update using (user_id = auth.uid())
+  with check (
+    user_id = auth.uid()
+    and exists (select 1 from public.trips t where t.id = trip_id and t.user_id = auth.uid())
+    and (
+      checklist_id is null
+      or exists (
+        select 1 from public.checklists c
+        where c.id = checklist_id and c.user_id = auth.uid() and c.trip_id = trip_id
+      )
+    )
+  );
+
+-- --- 2. Default-deny EXECUTE sulle funzioni ---------------------------------
+revoke all on function public.duplicate_trip(uuid) from public;
+grant execute on function public.duplicate_trip(uuid) to authenticated;
+
+-- --- 3. search_path fissato su set_updated_at -------------------------------
+create or replace function public.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+-- --- 4. Vincoli di lunghezza sui campi testo liberi -------------------------
+do $$ begin
+  alter table public.profiles add constraint profiles_display_name_len
+    check (display_name is null or char_length(display_name) <= 120);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.days add constraint days_note_len
+    check (note_del_giorno is null or char_length(note_del_giorno) <= 4000);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.stops add constraint stops_luogo_len
+    check (luogo_di_interesse is null or char_length(luogo_di_interesse) <= 200);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.stops add constraint stops_attivita_len
+    check (attivita is null or char_length(attivita) <= 300);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.stops add constraint stops_indirizzo_len
+    check (indirizzo is null or char_length(indirizzo) <= 300);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.stops add constraint stops_note_len
+    check (note is null or char_length(note) <= 4000);
+exception when duplicate_object then null; end $$;
+
+do $$ begin
+  alter table public.attachments add constraint attachments_nome_len
+    check (nome is null or char_length(nome) <= 255);
+exception when duplicate_object then null; end $$;
+
+-- --- 5. MIME whitelist sul bucket privato `attachments` ---------------------
+update storage.buckets
+set allowed_mime_types = array[
+  'image/png','image/jpeg','image/webp','image/avif','image/gif','image/heic','image/heif',
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'text/plain','text/csv'
+]
+where id = 'attachments';
+
+-- --- 6. Cancellazione account (GDPR, self-service) --------------------------
+create or replace function public.delete_user()
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null then
+    raise exception 'Non autenticato';
+  end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_user() from public;
+grant execute on function public.delete_user() to authenticated;

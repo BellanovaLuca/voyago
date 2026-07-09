@@ -1,6 +1,7 @@
 /** Client Open-Meteo (gratuito, no API key) per le previsioni giornaliere. */
 
 import { fetchWithTimeout } from '@/lib/http';
+import { getWeatherUrl } from '@/lib/env';
 
 export interface DailyWeather {
   code: number;
@@ -11,8 +12,6 @@ export interface DailyWeather {
 
 export type WeatherIcon = 'sun' | 'cloud' | 'rain' | 'snow' | 'storm' | 'fog';
 
-const FORECAST_URL = 'https://api.open-meteo.com/v1/forecast';
-
 // Nessuna cache a livello di modulo: la freschezza è gestita da React Query
 // (staleTime/refetch), così un risultato vuoto transitorio non resta pinnato.
 export async function fetchDailyWeather(
@@ -21,7 +20,7 @@ export async function fetchDailyWeather(
   date: string,
   signal?: AbortSignal,
 ): Promise<DailyWeather | null> {
-  const url = new URL(FORECAST_URL);
+  const url = new URL(getWeatherUrl());
   url.searchParams.set('latitude', String(lat));
   url.searchParams.set('longitude', String(lng));
   url.searchParams.set(

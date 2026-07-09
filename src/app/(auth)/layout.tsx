@@ -47,6 +47,11 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             <Logo />
           </Link>
           {children}
+          <p className="text-center text-xs text-muted-foreground">
+            <Link href="/privacy" className="hover:text-foreground hover:underline">
+              Informativa privacy
+            </Link>
+          </p>
         </div>
       </main>
     </div>

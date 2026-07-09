@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import type { Database } from '@/types/database.types';
 import { getSupabaseEnv } from '@/lib/env';
 
-const PUBLIC_PREFIXES = ['/login', '/register', '/auth', '/forgot-password'];
+const PUBLIC_PREFIXES = ['/login', '/register', '/auth', '/forgot-password', '/privacy'];
 
 function isPublicPath(pathname: string): boolean {
   if (pathname === '/') return true;
@@ -12,13 +12,29 @@ function isPublicPath(pathname: string): boolean {
   );
 }
 
+/** Header (nonce + CSP) da propagare alla richiesta forwardata verso l'app. */
+export interface SecurityHeaders {
+  nonce: string;
+  csp: string;
+}
+
 /**
  * Rinfresca la sessione Supabase a ogni richiesta e protegge le route private.
  * IMPORTANTE: ritorna sempre `supabaseResponse` (con i cookie aggiornati) per
- * non perdere il refresh del token.
+ * non perdere il refresh del token. Se passato, inietta anche nonce/CSP nella
+ * richiesta forwardata (necessario perché Next applichi il nonce ai suoi script).
  */
-export async function updateSession(request: NextRequest): Promise<NextResponse> {
-  let supabaseResponse = NextResponse.next({ request });
+export async function updateSession(
+  request: NextRequest,
+  security?: SecurityHeaders,
+): Promise<NextResponse> {
+  const requestHeaders = new Headers(request.headers);
+  if (security) {
+    requestHeaders.set('x-nonce', security.nonce);
+    requestHeaders.set('Content-Security-Policy', security.csp);
+  }
+
+  let supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
 
   const { url, anonKey } = getSupabaseEnv();
   const supabase = createServerClient<Database>(url, anonKey, {
@@ -28,7 +44,17 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       },
       setAll(cookiesToSet: { name: string; value: string; options: CookieOptions }[]) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        supabaseResponse = NextResponse.next({ request });
+        // Propaga i cookie aggiornati alla richiesta forwardata insieme al nonce,
+        // così i Server Component in questa stessa richiesta vedono la sessione
+        // rinfrescata (non solo la response verso il browser).
+        requestHeaders.set(
+          'cookie',
+          request.cookies
+            .getAll()
+            .map((c) => `${c.name}=${c.value}`)
+            .join('; '),
+        );
+        supabaseResponse = NextResponse.next({ request: { headers: requestHeaders } });
         cookiesToSet.forEach(({ name, value, options }) =>
           supabaseResponse.cookies.set(name, value, options),
         );

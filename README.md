@@ -53,6 +53,7 @@ npm install
    - `0004_functions.sql` — RPC `duplicate_trip`
    - `0005_currency_and_checklists.sql` — valuta per viaggio e checklist multiple
    - `0006_duplicate_trip_v2.sql` — `duplicate_trip` allineata a valuta/checklist + backfill
+   - `0007_hardening.sql` — RLS checklist, vincoli lunghezza, MIME storage, RPC `delete_user`
 
    In alternativa esegui in un colpo solo `supabase/setup.sql` (concatenazione
    di tutte le migration), oppure usa la [Supabase CLI](https://supabase.com/docs/guides/cli):
@@ -107,6 +108,45 @@ Apri http://localhost:3000.
 | `npm start` | Avvia la build |
 | `npm run lint` | ESLint |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm test` | Test unit (Vitest) |
+| `npm run test:watch` | Test in watch mode |
+| `npm run test:coverage` | Test con report di coverage |
+
+---
+
+## Testing
+
+Test unit con **Vitest** sui moduli puri e sensibili (validazione password,
+verifica magic-byte degli upload, parsing/clamp dell'import, geo/format, CSP,
+storage). I file `*.test.ts` sono accanto al codice che coprono.
+
+```bash
+npm test              # esecuzione singola
+npm run test:coverage # con coverage (report testuale + lcov)
+```
+
+La **CI** (`.github/workflows/ci.yml`) esegue a ogni push/PR: lint, typecheck,
+test, build, `npm audit` (blocca su high/critical di produzione) e secret-scan
+(gitleaks). Un hook **pre-commit** (husky + lint-staged) lancia ESLint sui file
+in stage. **Dependabot** propone gli aggiornamenti settimanali.
+
+---
+
+## Deploy in produzione
+
+1. **Hosting** (es. Vercel): imposta le variabili d'ambiente di `.env.local.example`.
+   `NEXT_PUBLIC_SITE_URL` deve essere l'URL pubblico reale (usato per redirect
+   OAuth e cambio email).
+2. **Supabase → Authentication → URL Configuration**: aggiungi l'URL di
+   produzione (`https://tuo-dominio/**`) alle **Redirect URLs**.
+3. **Migrazioni**: applica in staging e poi in produzione fino a `0007` incluso.
+4. **CSP**: se punti gli endpoint esterni a host diversi dai default, aggiorna
+   `src/lib/csp.ts` (direttive `connect-src`/`img-src`).
+5. **Osservabilità** (consigliato): collega un error-tracker (es. Sentry) al
+   `logger` e configura i backup di Supabase.
+
+> I servizi pubblici **Nominatim** e **OSRM** non hanno SLA di produzione: per
+> un traffico reale usa un mirror o un'istanza self-hosted (configurabili via env).
 
 ---
 
@@ -116,20 +156,22 @@ Apri http://localhost:3000.
 src/
   app/
     (auth)/            # login, register, forgot/reset password (+ layout brandizzato)
-    (app)/             # area autenticata: dashboard, /trips/[tripId]
+    (app)/             # area autenticata: dashboard, insights, /trips/[tripId], /account
     auth/callback/     # scambio code OAuth / magic-link → sessione
+    privacy/           # informativa privacy (pubblica)
+    global-error.tsx   # error boundary del root layout
     layout.tsx         # font, provider (theme + react-query + toast)
     page.tsx           # landing pubblica
   components/
     ui/                # design system (button, card, input, dialog, dropdown, toast, …)
-    auth/ app/ dashboard/ brand/ theme/
+    auth/ app/ dashboard/ editor/ insights/ account/ brand/ theme/
   lib/
     supabase/          # client browser/server/middleware + tipi
-    api/               # accesso ai dati (trips, …)
-    categories.ts format.ts utils.ts env.ts query-client.ts
+    api/               # accesso ai dati (trips, checklist, attachments, account, storage)
+    validation.ts upload.ts logger.ts csp.ts env.ts categories.ts format.ts utils.ts
   types/database.types.ts
-  middleware.ts        # refresh sessione + protezione route (deve stare in src/)
-supabase/migrations/   # SQL: schema, RLS, storage, funzioni
+  middleware.ts        # refresh sessione + protezione route + CSP nonce (deve stare in src/)
+supabase/migrations/   # SQL: schema, RLS, storage, funzioni, hardening
 ```
 
 ## Modello dati
@@ -139,17 +181,29 @@ Ogni tabella ha `user_id` (default `auth.uid()`) e policy RLS che consentono
 l'accesso **solo ai propri dati**; su insert/update si verifica anche la
 proprietà del record padre per impedire riferimenti cross-tenant.
 
+Funzioni RPC: `duplicate_trip` (SECURITY INVOKER, duplica un viaggio proprio) e
+`delete_user` (SECURITY DEFINER, cancellazione GDPR: l'app rimuove prima i file
+su Storage, poi la RPC elimina l'utente con cascade su tutte le tabelle).
+
 ---
 
 ## Sicurezza & note
 
-- **RLS attiva** su tutte le tabelle; bucket allegati **privato** (accesso via signed URL).
-- Le coordinate e gli indirizzi inseriti manualmente o via geocoding sono validati lato DB
-  (range lat/lng, costi/durate non negativi).
+- **RLS attiva** su tutte le tabelle; ogni scrittura verifica la proprietà del record
+  padre (incluso `checklist_id`). Bucket allegati **privato** (signed URL, whitelist MIME).
+- **CSP con nonce** per-richiesta (impostata dal middleware): niente `'unsafe-inline'`
+  per gli script in produzione. Header di sicurezza in `next.config.mjs`.
+- **Upload** validati via **magic-byte** (non l'estensione): niente SVG né file mascherati.
+- **Import Excel** con cap di dimensione/righe e validazione/clamp dei valori prima dell'insert.
+- **Password nuove ≥ 12 caratteri** con complessità (registrazione e cambio/reset);
+  il cambio password da loggato richiede la password attuale. Il login resta
+  retro-compatibile con le password esistenti.
+- **Account & privacy**: da `/account` l'utente può cambiare email/password ed
+  **eliminare l'account e tutti i dati** (inclusi i file su Storage). Informativa in `/privacy`.
+- Le coordinate e gli indirizzi (manuali o da geocoding) sono validati lato DB
+  (range lat/lng, costi/durate non negativi, lunghezze massime dei testi).
 - Nominatim viene interrogato con **debounce** e **rate-limit ≤ 1 req/s** + cache, come da
   [Usage Policy](https://operations.osmfoundation.org/policies/nominatim/).
-- La lunghezza minima password lato app è 8 caratteri: puoi irrigidirla in
-  **Supabase → Authentication → Policies**.
 
 ## Stato — completo
 
@@ -164,7 +218,9 @@ Tutte le funzionalità del brief sono implementate e la build di produzione pass
 - ✅ **Budget** sticky (per giorno + totale), **meteo** Open-Meteo per giorno
 - ✅ **Checklist** per viaggio (categorie, progress), **allegati** per tappa (Storage privato)
 - ✅ **Export PDF** stampabile, tema chiaro/scuro, responsive mobile-first
-- ✅ RLS su tutte le tabelle; review adversariale di correttezza/sicurezza superata
+- ✅ **Account**: cambio email/password ed eliminazione account (GDPR) + privacy policy
+- ✅ RLS su tutte le tabelle; **CSP con nonce**, upload validati via magic-byte
+- ✅ **Test** (Vitest) + **CI** (lint/typecheck/test/build/audit/secret-scan) + Dependabot
 
 ---
 

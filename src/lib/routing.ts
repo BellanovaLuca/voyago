@@ -1,5 +1,6 @@
 import { haversineKm, roundTo } from '@/lib/geo';
 import { fetchWithTimeout } from '@/lib/http';
+import { getRoutingUrl } from '@/lib/env';
 
 export interface LatLng {
   lat: number;
@@ -12,7 +13,6 @@ export interface RouteResult {
   source: 'osrm' | 'haversine';
 }
 
-const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
 /** Velocità media presunta per stimare la durata quando si usa la linea d'aria. */
 const FALLBACK_SPEED_KMH = 40;
 
@@ -35,7 +35,7 @@ export async function routeBetween(
   signal?: AbortSignal,
 ): Promise<RouteResult> {
   try {
-    const url = `${OSRM_URL}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false&alternatives=false`;
+    const url = `${getRoutingUrl()}/${from.lng},${from.lat};${to.lng},${to.lat}?overview=false&alternatives=false`;
     // Timeout esplicito: se OSRM non risponde, si va in fallback Haversine.
     const res = await fetchWithTimeout(url, { signal, timeoutMs: 8000 });
     if (res.ok) {

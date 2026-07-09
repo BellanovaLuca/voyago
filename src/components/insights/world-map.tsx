@@ -11,6 +11,8 @@ import {
   type CountryCollection,
   type VisitedCountry,
 } from '@/lib/geo-countries';
+import { fetchWithTimeout } from '@/lib/http';
+import { logger, errorContext } from '@/lib/logger';
 
 // Servito da /public: niente dipendenza runtime da CDN di terzi (disponibilità
 // e supply-chain — il contenuto remoto finirebbe in un sink innerHTML di Leaflet).
@@ -27,18 +29,16 @@ export default function WorldMap({
   const [error, setError] = React.useState(false);
 
   React.useEffect(() => {
-    let cancelled = false;
-    fetch(GEOJSON_URL)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('fetch'))))
-      .then((data) => {
-        if (!cancelled) setCollection(data as CountryCollection);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
+    const controller = new AbortController();
+    fetchWithTimeout(GEOJSON_URL, { signal: controller.signal, timeoutMs: 8000 })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`GeoJSON ${r.status}`))))
+      .then((data) => setCollection(data as CountryCollection))
+      .catch((e) => {
+        if (controller.signal.aborted) return; // smontaggio: non è un errore
+        logger.warn('Caricamento mappa paesi non riuscito', errorContext(e));
+        setError(true);
       });
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, []);
 
   const visited = React.useMemo(

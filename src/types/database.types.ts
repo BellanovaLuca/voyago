@@ -354,6 +354,10 @@ export interface Database {
         Args: { p_trip_id: string };
         Returns: string;
       };
+      delete_user: {
+        Args: Record<string, never>;
+        Returns: undefined;
+      };
     };
     Enums: {
       stop_category: StopCategory;

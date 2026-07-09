@@ -1,12 +1,33 @@
 import { type NextRequest, NextResponse } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { isSupabaseConfigured } from '@/lib/env';
+import { buildCsp } from '@/lib/csp';
+
+/** Nonce per-richiesta per la CSP (Edge runtime: Web Crypto disponibile). */
+function generateNonce(): string {
+  return btoa(crypto.randomUUID());
+}
 
 export async function middleware(request: NextRequest): Promise<NextResponse> {
-  // Senza configurazione Supabase non possiamo gestire le sessioni: lasciamo
-  // passare così l'app può mostrare la schermata di onboarding/errore.
-  if (!isSupabaseConfigured()) return NextResponse.next();
-  return updateSession(request);
+  const nonce = generateNonce();
+  const csp = buildCsp(nonce);
+
+  let response: NextResponse;
+  if (isSupabaseConfigured()) {
+    // Il refresh sessione forwarda anche nonce/CSP nella richiesta.
+    response = await updateSession(request, { nonce, csp });
+  } else {
+    // Senza configurazione Supabase mostriamo comunque l'app (onboarding/errore),
+    // applicando lo stesso il nonce/CSP.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-nonce', nonce);
+    requestHeaders.set('Content-Security-Policy', csp);
+    response = NextResponse.next({ request: { headers: requestHeaders } });
+  }
+
+  // La CSP va anche sulla response inviata al browser.
+  response.headers.set('Content-Security-Policy', csp);
+  return response;
 }
 
 export const config = {
