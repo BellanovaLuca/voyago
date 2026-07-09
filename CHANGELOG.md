@@ -10,10 +10,8 @@ il progetto segue [Semantic Versioning](https://semver.org/lang/it/).
 - **Test automatici**: suite unit con Vitest (validazione password, magic-byte
   upload, parsing/clamp import, geo, format, CSP, storage). Script `npm test`,
   `npm run test:watch`, `npm run test:coverage`.
-- **CI GitHub Actions**: lint, typecheck, test (con coverage), build, `npm audit`
-  (gate su high/critical di produzione) e secret-scan (gitleaks). Vedi `.github/`.
 - **Pre-commit hook** (husky + lint-staged): ESLint sui file in stage.
-- **Dependabot**: aggiornamenti settimanali di npm e GitHub Actions, raggruppati.
+- **Dependabot**: aggiornamenti settimanali delle dipendenze npm, raggruppati.
 - **Gestione account** (`/account`): cambio email, cambio password (con
   reautenticazione) ed **eliminazione account** self-service (GDPR), inclusa la
   rimozione dei file su Storage.

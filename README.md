@@ -125,10 +125,8 @@ npm test              # esecuzione singola
 npm run test:coverage # con coverage (report testuale + lcov)
 ```
 
-La **CI** (`.github/workflows/ci.yml`) esegue a ogni push/PR: lint, typecheck,
-test, build, `npm audit` (blocca su high/critical di produzione) e secret-scan
-(gitleaks). Un hook **pre-commit** (husky + lint-staged) lancia ESLint sui file
-in stage. **Dependabot** propone gli aggiornamenti settimanali.
+Un hook **pre-commit** (husky + lint-staged) lancia ESLint sui file in stage.
+**Dependabot** propone gli aggiornamenti settimanali delle dipendenze npm.
 
 ---
 
